@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Exam Hall Allocation (Styled)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            background: #edf2f7; 
+            margin: 0; 
+            padding: 0; 
+        }
+        h2 {
+            text-align: center; 
+            color: #2c3e50; 
+            margin-top: 30px;
+        }
+        .container {
+            width: 90%; 
+            max-width: 900px; 
+            margin: 20px auto; 
+            background: #fff; 
+            padding: 20px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        textarea, input, button {
+            width: 100%; 
+            padding: 12px; 
+            margin: 10px 0; 
+            border-radius: 6px; 
+            border: 1px solid #ccc;
+            font-size: 16px;
+        }
+        button {
+            background: #2c3e50; 
+            color: #fff; 
+            font-weight: bold; 
+            cursor: pointer; 
+            transition: 0.3s;
+        }
+        button:hover { background: #1a252f; }
+        table {
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 20px; 
+            border-radius: 10px; 
+            overflow: hidden;
+        }
+        th, td {
+            padding: 12px; 
+            text-align: center;
+            border-bottom: 1px solid #ccc;
+        }
+        th { background: #2c3e50; color: #fff; }
+        tr:nth-child(even) { background: #f7fafc; }
+        tr:hover { background: #e2e8f0; }
+        .page { display: none; }
+        .active { display: block; }
+        .dept-CSE { background: #ffe5e5; }
+        .dept-ECE { background: #e5f0ff; }
+        .dept-MECH { background: #e5ffe5; }
+    </style>
+</head>
+<body>
+
+<!-- PAGE 1: Input -->
+<div id="page1" class="page active">
+    <div class="container">
+        <h2>Exam Hall Allocation - Input</h2>
+
+        <label>Department, Subject & Student Count</label>
+        <textarea id="data" rows="8">
+CSE,Maths,30
+CSE,Physics,25
+ECE,Maths,28
+ECE,Chemistry,20
+MECH,Maths,22
+MECH,Physics,18
+        </textarea>
+
+        <label>Room Capacity</label>
+        <input type="number" id="capacity" value="25">
+
+        <button onclick="goToResult()">Generate Allocation</button>
+    </div>
+</div>
+
+<!-- PAGE 2: Output -->
+<div id="page2" class="page">
+    <div class="container">
+        <h2>Exam Hall Allocation - Result</h2>
+
+        <table id="result">
+            <tr>
+                <th>Room No</th>
+                <th>Dept & Subject</th>
+                <th>Roll Numbers</th>
+            </tr>
+        </table>
+
+        <button onclick="goBack()">Back</button>
+    </div>
+</div>
+
+<script>
+function goToResult() {
+    document.getElementById("page1").classList.remove("active");
+    document.getElementById("page2").classList.add("active");
+    allocate();
+}
+
+function goBack() {
+    document.getElementById("page2").classList.remove("active");
+    document.getElementById("page1").classList.add("active");
+}
+
+function allocate() {
+    let lines = document.getElementById("data").value.trim().split("\n");
+    let capacity = parseInt(document.getElementById("capacity").value);
+
+    let entries = [];
+    let rollCounters = {};
+
+    lines.forEach(line => {
+        let parts = line.split(",");
+        let dept = parts[0].trim();
+        let subject = parts[1].trim();
+        let count = parseInt(parts[2]);
+
+        if (!rollCounters[dept]) rollCounters[dept] = 1;
+        entries.push({ dept, subject, count });
+    });
+
+    let table = document.getElementById("result");
+    table.innerHTML = `
+        <tr>
+            <th>Room No</th>
+            <th>Dept & Subject</th>
+            <th>Roll Numbers</th>
+        </tr>`;
+
+    let room = 1;
+
+    while (entries.some(e => e.count > 0)) {
+        let roomAvailable = capacity;
+        let roomContents = [];
+
+        // Pick first dept
+        let firstIndex = entries.findIndex(e => e.count > 0);
+        if (firstIndex === -1) break;
+        let firstDept = entries[firstIndex];
+
+        let allocatedFirst = Math.min(firstDept.count, roomAvailable);
+        let startRoll1 = rollCounters[firstDept.dept];
+        let endRoll1 = startRoll1 + allocatedFirst - 1;
+
+        roomContents.push({
+            deptSubject: firstDept.dept + " - " + firstDept.subject,
+            rolls: firstDept.dept + startRoll1.toString().padStart(3,'0') + " - " + firstDept.dept + endRoll1.toString().padStart(3,'0'),
+            deptClass: "dept-" + firstDept.dept
+        });
+
+        firstDept.count -= allocatedFirst;
+        rollCounters[firstDept.dept] += allocatedFirst;
+        roomAvailable -= allocatedFirst;
+
+        // Pick second dept (if available)
+        let secondIndex = entries.findIndex(e => e.count > 0 && e.dept !== firstDept.dept);
+        if (secondIndex !== -1 && roomAvailable > 0) {
+            let secondDept = entries[secondIndex];
+            let allocatedSecond = Math.min(secondDept.count, roomAvailable);
+            let startRoll2 = rollCounters[secondDept.dept];
+            let endRoll2 = startRoll2 + allocatedSecond - 1;
+
+            roomContents.push({
+                deptSubject: secondDept.dept + " - " + secondDept.subject,
+                rolls: secondDept.dept + startRoll2.toString().padStart(3,'0') + " - " + secondDept.dept + endRoll2.toString().padStart(3,'0'),
+                deptClass: "dept-" + secondDept.dept
+            });
+
+            secondDept.count -= allocatedSecond;
+            rollCounters[secondDept.dept] += allocatedSecond;
+            roomAvailable -= allocatedSecond;
+        }
+
+        // Add to table with dept colors
+        roomContents.forEach(rc => {
+            let row = table.insertRow();
+            row.className = rc.deptClass;
+            row.insertCell(0).innerText = "Room " + room;
+            row.insertCell(1).innerText = rc.deptSubject;
+            row.insertCell(2).innerText = rc.rolls;
+        });
+
+        room++;
+    }
+}
+</script>
+
+</body>
+</html>
